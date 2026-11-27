@@ -35,6 +35,6 @@ test('Manual rows remain untouched, one-year limit and PDF format retained',()=>
   assert.match(admin,/if\(present\.has\(event\.date\)\)return/);
   assert.doesNotMatch(admin,/remove\(\).*getUpcomingBookletZadushnitsi/);
   assert.match(admin,/Минали дати не се добавят автоматично/);
-  assert.match(read('admin/index.html'),/admin\.js\?v=2\.25/);
+  assert.match(read('admin/index.html'),/src="admin\.js\?v=\d+(?:\.\d+)*"/);
   assert.match(admin,/async function createBookletPdf\(/);
 });
