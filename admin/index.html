@@ -248,19 +248,19 @@
           </div>
 
           <section class="obituary-form-section" id="obituary-background-section" aria-labelledby="obituary-background-heading" hidden>
-            <div class="obituary-section-head"><div><h3 id="obituary-background-heading">Ваша снимка за фон</h3><p>Текстът се поставя върху оригиналната снимка. По подразбиране се вижда целият кадър, без изрязване. Фонът се печата без размазване, избледняване или промяна на цветовете.</p></div><button class="small-button danger" id="obituary-remove-background" type="button" hidden>Премахни фона</button></div>
+            <div class="obituary-section-head"><div><h3 id="obituary-background-heading">Ваша снимка за фон</h3><p>Снимката запълва целия некролог до рамката, а текстът се поставя върху нея. Кадърът се намества автоматично, а при нужда можете да го коригирате с плъзгачите. Фонът се печата без размазване, избледняване или промяна на цветовете.</p></div><button class="small-button danger" id="obituary-remove-background" type="button" hidden>Премахни фона</button></div>
             <label class="obituary-photo-picker" for="obituary-background">
               <input id="obituary-background" type="file" accept="image/jpeg,image/png,image/webp"/>
               <span>Избери снимка за фон</span><small id="obituary-background-name">Няма избран фон</small>
             </label>
             <div class="obituary-photo-controls">
-              <label for="obituary-background-fit">Поставяне на фона<select id="obituary-background-fit"><option value="contain" selected>Цялата снимка — без изрязване</option><option value="cover">Запълни листа — с изрязване</option></select></label>
+              <label for="obituary-background-fit">Поставяне на фона<select id="obituary-background-fit"><option value="cover" selected>Запълни целия некролог</option><option value="contain">Цялата снимка — с полета</option></select></label>
               <label for="obituary-background-color">Цвят на текста<select id="obituary-background-color"><option value="white">Бял</option><option value="black">Черен</option><option value="gold">Златен</option></select></label>
               <label for="obituary-background-zoom">Размер <output id="obituary-background-zoom-value">100%</output><input id="obituary-background-zoom" type="range" min="100" max="220" step="1" value="100"/></label>
               <label for="obituary-background-x">Наляво / надясно<input id="obituary-background-x" type="range" min="-100" max="100" step="1" value="0"/></label>
-              <label for="obituary-background-y">Нагоре / надолу<input id="obituary-background-y" type="range" min="-100" max="100" step="1" value="0"/></label>
+              <label for="obituary-background-y">Нагоре / надолу<input id="obituary-background-y" type="range" min="-100" max="100" step="1" value="100"/></label>
             </div>
-            <button class="small-button" id="obituary-background-reset" type="button">Покажи цялата снимка</button>
+            <button class="small-button" id="obituary-background-reset" type="button">Намести фона автоматично</button>
             <label class="switch-label obituary-footer-switch"><input id="obituary-background-outline" type="checkbox" checked/><span>Контур на текста за по-добра четливост</span></label>
           </section>
 
@@ -604,6 +604,6 @@
 <script src="../supabase-config.js?v=1.52"></script>
 <script src="vendor/pdf-lib.min.js?v=1.60"></script>
 <script src="memorial-zadushnitsi.js?v=1.99"></script>
-<script src="admin.js?v=2.26"></script>
+<script src="admin.js?v=2.27"></script>
 </body>
 </html>

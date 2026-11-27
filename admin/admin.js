@@ -110,7 +110,7 @@
     'black-gold':{file:'gold-cross.webp'}
   };
   const obituaryLocalImages={
-    background:{input:'obituary-background',name:'obituary-background-name',remove:'obituary-remove-background',empty:'Няма избран фон',url:'',image:null,request:0},
+    background:{input:'obituary-background',name:'obituary-background-name',remove:'obituary-remove-background',empty:'Няма избран фон',url:'',image:null,request:0,adjustmentRequest:0},
     second:{input:'obituary-second-photo',name:'obituary-second-photo-name',remove:'obituary-remove-second-photo',empty:'Без снимка — кръст и ангелчета',url:'',image:null,request:0,autoPreset:null,adjustmentRequest:0}
   };
 
@@ -144,12 +144,54 @@
     renderObituaryDesignThumbnail();
   }
 
-  function resetObituaryBackgroundPlacement(){
-    const fit=$('obituary-background-fit');if(fit) fit.value='contain';
+  function resetObituaryBackgroundPlacement(mode){
+    obituaryLocalImages.background.adjustmentRequest+=1;
+    const placement=mode==='contain'?'contain':'cover';
+    const fit=$('obituary-background-fit');if(fit) fit.value=placement;
     ['zoom','x','y'].forEach((axis)=>{
-      const input=$('obituary-background-'+axis);if(input) input.value=axis==='zoom'?'100':'0';
+      const value=axis==='zoom'?100:axis==='y'&&placement==='cover'?100:0;
+      const input=$('obituary-background-'+axis);if(input) input.value=String(value);
     });
     const zoom=$('obituary-background-zoom-value');if(zoom) zoom.textContent='100%';
+  }
+
+  function buildObituaryBackgroundPlacement(image,face,output){
+    const fallback={x:0,y:100};
+    if(!face||![face.x,face.y,face.width,face.height].every(Number.isFinite)||face.width<=0||face.height<=0) return fallback;
+    const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;
+    const geometry=obituaryPrintGeometry(output),width=geometry.panelWidth-7.6,height=geometry.panelHeight-7.6;
+    const scale=Math.max(width/iw,height/ih),overflowX=Math.max(0,iw*scale-width),overflowY=Math.max(0,ih*scale-height);
+    const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+    const pan=(extent,overflow,start,end,target)=>{
+      if(overflow<.000001) return 0;
+      const padding=extent*.025,headStart=start*scale,headEnd=end*scale;
+      let origin=clamp(target-(headStart+headEnd)/2,-overflow,0);
+      const lower=Math.max(-overflow,padding-headStart),upper=Math.min(0,extent-padding-headEnd);
+      // Keep the padded head inside the visible crop whenever it can fit.
+      if(lower<=upper) origin=clamp(origin,lower,upper);
+      else origin=clamp(padding-headStart,-overflow,0);
+      return Math.round(clamp((origin+overflow/2)/(overflow/2)*100,-100,100));
+    };
+    const left=clamp(face.x-face.width*.25,0,iw),right=clamp(face.x+face.width*1.25,0,iw);
+    const top=clamp(face.y-face.height*.5,0,ih),bottom=clamp(face.y+face.height*1.2,0,ih);
+    return {x:pan(width,overflowX,left,right,width/2),y:pan(height,overflowY,top,bottom,height*.3)};
+  }
+
+  async function autoPlaceObituaryBackground(){
+    resetObituaryBackgroundPlacement();
+    const slot=obituaryLocalImages.background,image=slot.image,request=slot.request,adjustment=slot.adjustmentRequest;
+    scheduleObituaryPreview();
+    if(!image) return;
+    let timeout;
+    const face=await Promise.race([
+      detectObituaryPrimaryFace(image),
+      new Promise(resolve=>{timeout=window.setTimeout(()=>resolve(null),900);})
+    ]);
+    window.clearTimeout(timeout);
+    if(slot.image!==image||slot.request!==request||slot.adjustmentRequest!==adjustment) return;
+    const preset=buildObituaryBackgroundPlacement(image,face,obituaryOutput&&obituaryOutput.value);
+    ['x','y'].forEach((axis)=>{const input=$('obituary-background-'+axis);if(input) input.value=String(preset[axis]);});
+    scheduleObituaryPreview();
   }
 
   function resetObituaryLocalImage(kind){
@@ -183,7 +225,10 @@
     slot.url=url;slot.image=image;
     const name=$(slot.name);if(name) name.textContent=file.name;
     const remove=$(slot.remove);if(remove) remove.hidden=false;
-    if(kind==='background') resetObituaryBackgroundPlacement();
+    if(kind==='background'){
+      await autoPlaceObituaryBackground();
+      if(request!==slot.request) return false;
+    }
     if(kind==='second'){
       slot.autoPreset=null;
       if(obituarySecondPhotoUi.controls) obituarySecondPhotoUi.controls.hidden=false;
@@ -1030,11 +1075,11 @@
         photoY:Number(obituarySecondPhotoUi.y&&obituarySecondPhotoUi.y.value||0)
       }:null,
       background:obituaryDesign.value==='background'?obituaryLocalImages.background.image:null,
-      backgroundFit:$('obituary-background-fit')&&$('obituary-background-fit').value||'contain',
+      backgroundFit:$('obituary-background-fit')&&$('obituary-background-fit').value||'cover',
       backgroundColor:$('obituary-background-color')&&$('obituary-background-color').value||'white',
       backgroundZoom:Number($('obituary-background-zoom')&&$('obituary-background-zoom').value||100),
       backgroundX:Number($('obituary-background-x')&&$('obituary-background-x').value||0),
-      backgroundY:Number($('obituary-background-y')&&$('obituary-background-y').value||0),
+      backgroundY:Number($('obituary-background-y')&&$('obituary-background-y').value||100),
       backgroundOutline:Boolean($('obituary-background-outline')&&$('obituary-background-outline').checked),
       artworkRevision:obituaryArtworkRevision
     };
@@ -1166,7 +1211,7 @@
     ctx.fillStyle=settings.backgroundColor==='black'?'#fff':'#050505';ctx.fillRect(0,0,1240,1754);
     if(image){
       const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;
-      const base=settings.backgroundFit==='cover'?Math.max(width/iw,height/ih):Math.min(width/iw,height/ih);
+      const base=settings.backgroundFit==='contain'?Math.min(width/iw,height/ih):Math.max(width/iw,height/ih);
       const zoom=Math.max(1,Number(settings.backgroundZoom||100)/100),w=iw*base*zoom,h=ih*base*zoom;
       const x=inset+(width-w)/2+Math.max(-100,Math.min(100,settings.backgroundX||0))/100*Math.max(0,w-width)/2;
       const y=inset+(height-h)/2+Math.max(-100,Math.min(100,settings.backgroundY||0))/100*Math.max(0,h-height)/2;
@@ -2692,16 +2737,15 @@
   });
   const obituaryBackgroundFit=$('obituary-background-fit');
   if(obituaryBackgroundFit) obituaryBackgroundFit.addEventListener('change',()=>{
-    if(obituaryBackgroundFit.value==='contain') resetObituaryBackgroundPlacement();
-    scheduleObituaryPreview();
+    if(obituaryBackgroundFit.value==='cover') autoPlaceObituaryBackground();
+    else{resetObituaryBackgroundPlacement('contain');scheduleObituaryPreview();}
   });
   const obituaryBackgroundReset=$('obituary-background-reset');
   if(obituaryBackgroundReset) obituaryBackgroundReset.addEventListener('click',()=>{
-    resetObituaryBackgroundPlacement();
-    scheduleObituaryPreview();
+    autoPlaceObituaryBackground();
   });
   ['obituary-background-zoom','obituary-background-x','obituary-background-y'].forEach((id)=>{
-    const input=$(id);if(input) input.addEventListener('input',()=>{const zoom=$('obituary-background-zoom-value');if(zoom) zoom.textContent=$('obituary-background-zoom').value+'%';scheduleObituaryPreview();});
+    const input=$(id);if(input) input.addEventListener('input',()=>{obituaryLocalImages.background.adjustmentRequest+=1;const zoom=$('obituary-background-zoom-value');if(zoom) zoom.textContent=$('obituary-background-zoom').value+'%';scheduleObituaryPreview();});
   });
   const obituaryCeremonyKindInput=$('obituary-ceremony-kind');
   if(obituaryCeremonyKindInput) obituaryCeremonyKindInput.addEventListener('change',()=>{ updateObituaryCeremonyFields(); scheduleObituaryPreview(); });
