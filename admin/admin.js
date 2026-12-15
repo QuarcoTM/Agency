@@ -918,58 +918,48 @@
     }
   }
 
+  function obituaryPrimaryPhotoFrame(){
+    const design=obituaryDesign&&obituaryDesign.value;
+    if(design==='double'||design==='photo-arch') return {width:300,height:350};
+    return {width:design==='black-silver'?260:380,height:442};
+  }
+
   function buildObituaryAutoPhotoPreset(image,face,frame){
-    const imageWidth=image.naturalWidth||image.width||1;
-    const imageHeight=image.naturalHeight||image.height||1;
-    const frameWidth=frame&&frame.width||370;
-    const frameHeight=frame&&frame.height||465;
-
-    if(!face||!face.width||!face.height){
-      if(imageWidth>imageHeight*1.18){
-        return {fit:'cover',zoom:108,x:0,y:-12,reason:'fallback'};
-      }
-      return {fit:'contain',zoom:100,x:0,y:0,reason:'fallback'};
-    }
-
-    const baseCover=Math.max(frameWidth/imageWidth,frameHeight/imageHeight);
-    const targetFaceHeight=frameHeight*(imageWidth>imageHeight?0.48:0.42);
-    const desiredScale=Math.max(baseCover,targetFaceHeight/Math.max(1,face.height));
-    let zoom=Math.round((desiredScale/baseCover)*100);
-    zoom=clampObituaryPhoto(zoom,85,175);
-
-    const scale=baseCover*Math.max(.5,zoom/100);
-    const drawWidth=imageWidth*scale;
-    const drawHeight=imageHeight*scale;
-    const overflowX=Math.max(0,drawWidth-frameWidth);
-    const overflowY=Math.max(0,drawHeight-frameHeight);
-
-    let focusX=(face.x+face.width/2)*scale;
-    let focusY=(face.y+face.height*.42)*scale;
-
-    let offsetX=drawWidth/2-focusX;
-    let offsetY=drawHeight/2-focusY;
-
-    const faceTopPosition=(frameHeight-drawHeight)/2+offsetY+face.y*scale;
-    const minimumTopMargin=frameHeight*.08;
-    if(faceTopPosition<minimumTopMargin) offsetY+=minimumTopMargin-faceTopPosition;
-
-    offsetX=clampObituaryPhoto(offsetX,-overflowX/2,overflowX/2);
-    offsetY=clampObituaryPhoto(offsetY,-overflowY/2,overflowY/2);
-
-    const x=overflowX?Math.round((offsetX/(overflowX/2))*100):0;
-    const y=overflowY?Math.round((offsetY/(overflowY/2))*100):0;
-
-    return {fit:'cover',zoom:zoom,x:clampObituaryPhoto(x,-100,100),y:clampObituaryPhoto(y,-100,100),reason:'face'};
+    const iw=image.naturalWidth||image.width||1,ih=image.naturalHeight||image.height||1;
+    const width=frame&&frame.width||380,height=frame&&frame.height||442;
+    const original={fit:'contain',zoom:100,x:0,y:0,reason:'fallback'};
+    // Without a reliable face box, preserve the complete photograph.
+    if(!face||![face.x,face.y,face.width,face.height].every(Number.isFinite)||face.width<=0||face.height<=0) return original;
+    const left=Math.max(0,face.x-face.width*.35),right=Math.min(iw,face.x+face.width*1.35);
+    const top=Math.max(0,face.y-face.height*.65),bottom=Math.min(ih,face.y+face.height*1.2);
+    const scale=Math.max(width/iw,height/ih);
+    // Include hair and chin; never zoom further just to enlarge a detected face.
+    if((right-left)*scale>width*.94||(bottom-top)*scale>height*.94) return original;
+    const pan=(extent,draw,start,end)=>{
+      const overflow=Math.max(0,draw-extent);
+      if(overflow<.000001) return 0;
+      const minimum=Math.max(-overflow,-start*scale),maximum=Math.min(0,extent-end*scale);
+      const desired=extent/2-(start+end)/2*scale;
+      const origin=Math.max(minimum,Math.min(maximum,desired));
+      return Math.max(-100,Math.min(100,(origin+overflow/2)/(overflow/2)*100));
+    };
+    return {fit:'cover',zoom:100,x:pan(width,iw*scale,left,right),y:pan(height,ih*scale,top,bottom),reason:'face'};
   }
 
   async function applyAutoObituaryPhoto(shouldSchedule){
-    if(!obituaryPhotoImage) return null;
-    if(!obituaryPhotoAutoPreset){
-      const face=await detectObituaryPrimaryFace(obituaryPhotoImage);
-      obituaryPhotoAutoPreset=buildObituaryAutoPhotoPreset(obituaryPhotoImage,face);
+    const image=obituaryPhotoImage,design=obituaryDesign&&obituaryDesign.value;
+    if(!image) return null;
+    const controls=()=>[obituaryPhotoFit,obituaryPhotoZoom,obituaryPhotoX,obituaryPhotoY].map(input=>input&&input.value).join('|');
+    const before=controls();
+    let preset=obituaryPhotoAutoPreset;
+    if(!preset){
+      const face=await detectObituaryPrimaryFace(image);
+      preset=buildObituaryAutoPhotoPreset(image,face,obituaryPrimaryPhotoFrame());
     }
-    applyObituaryPhotoControls(obituaryPhotoAutoPreset,shouldSchedule);
-    return obituaryPhotoAutoPreset;
+    if(image!==obituaryPhotoImage||design!==(obituaryDesign&&obituaryDesign.value)||controls()!==before||(obituaryPhotoAuto&&!obituaryPhotoAuto.checked)) return null;
+    obituaryPhotoAutoPreset=preset;
+    applyObituaryPhotoControls(preset,shouldSchedule);
+    return preset;
   }
 
   function resetObituaryPhoto(){
@@ -2723,7 +2713,7 @@
     updateObituaryCeremonyDateFromDeath(false);
     scheduleObituaryPreview();
   });
-  if(obituaryDesign) obituaryDesign.addEventListener('change',()=>{ updateObituaryDesignFields(); applyObituaryLayoutPreset(); scheduleObituaryPreview(); });
+  if(obituaryDesign) obituaryDesign.addEventListener('change',()=>{ updateObituaryDesignFields(); applyObituaryLayoutPreset(); if(obituaryPhotoImage&&obituaryPhotoAuto&&obituaryPhotoAuto.checked){obituaryPhotoAutoPreset=null;applyObituaryPhotoControls({fit:'contain',zoom:100,x:0,y:0},false);applyAutoObituaryPhoto();} scheduleObituaryPreview(); });
   Object.entries(obituaryLocalImages).forEach(([kind,slot])=>{
     const input=$(slot.input),remove=$(slot.remove);
     if(input) input.addEventListener('change',async(event)=>{
