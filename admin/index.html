@@ -279,7 +279,7 @@
                 <label class="switch-label obituary-photo-auto-toggle"><input id="obituary-photo-auto" type="checkbox" checked/><span>Автоматична подготовка</span></label>
                 <div class="obituary-photo-tool-buttons">
                   <button class="small-button" id="obituary-photo-apply-auto" type="button">Авто отново</button>
-                  <button class="small-button" id="obituary-photo-use-original" type="button">Оригинал</button>
+                  <button class="small-button" id="obituary-photo-use-original" type="button">Цяла снимка</button>
                 </div>
               </div>
               <p class="obituary-photo-helper">Автоматичният вариант е по подразбиране. Ако не ви хареса, изключете го или наместете снимката ръчно.</p>
@@ -292,7 +292,7 @@
                 </select>
               </label>
               <label for="obituary-photo-zoom">Размер <output id="obituary-photo-zoom-value">100%</output>
-                <input id="obituary-photo-zoom" type="range" min="50" max="220" step="1" value="100"/>
+                <input id="obituary-photo-zoom" type="range" min="10" max="400" step="1" value="100"/>
               </label>
               <label for="obituary-photo-x">Наляво / надясно
                 <input id="obituary-photo-x" type="range" min="-100" max="100" step="0.01" value="0"/>
@@ -342,7 +342,7 @@
                 <label class="switch-label obituary-photo-auto-toggle"><input id="obituary-second-photo-auto" type="checkbox" checked/><span>Автоматична подготовка</span></label>
                 <div class="obituary-photo-tool-buttons">
                   <button class="small-button" id="obituary-second-photo-apply-auto" type="button">Авто отново</button>
-                  <button class="small-button" id="obituary-second-photo-use-original" type="button">Оригинал</button>
+                  <button class="small-button" id="obituary-second-photo-use-original" type="button">Цяла снимка</button>
                 </div>
               </div>
               <p class="obituary-photo-helper">Втората снимка се подготвя автоматично и се настройва отделно от първата. Ако не ви хареса, върнете оригинала или я наместете ръчно.</p>
@@ -355,7 +355,7 @@
                 </select>
               </label>
               <label for="obituary-second-photo-zoom">Размер <output id="obituary-second-photo-zoom-value">100%</output>
-                <input id="obituary-second-photo-zoom" type="range" min="50" max="220" step="1" value="100"/>
+                <input id="obituary-second-photo-zoom" type="range" min="10" max="400" step="1" value="100"/>
               </label>
               <label for="obituary-second-photo-x">Наляво / надясно
                 <input id="obituary-second-photo-x" type="range" min="-100" max="100" step="0.01" value="0"/>
@@ -604,6 +604,6 @@
 <script src="../supabase-config.js?v=1.52"></script>
 <script src="vendor/pdf-lib.min.js?v=1.60"></script>
 <script src="memorial-zadushnitsi.js?v=1.99"></script>
-<script src="admin.js?v=2.28"></script>
+<script src="admin.js?v=2.29"></script>
 </body>
 </html>

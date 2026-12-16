@@ -858,10 +858,10 @@
   function applyObituaryPhotoControls(settings,shouldSchedule){
     const next=Object.assign({fit:'contain',zoom:100,x:0,y:0},settings||{});
     if(obituaryPhotoFit) obituaryPhotoFit.value=next.fit;
-    if(obituaryPhotoZoom) obituaryPhotoZoom.value=String(Math.round(clampObituaryPhoto(Number(next.zoom||100),50,220)));
+    if(obituaryPhotoZoom) obituaryPhotoZoom.value=String(Math.round(clampObituaryPhoto(Number(next.zoom||100),10,400)));
     if(obituaryPhotoZoomValue&&obituaryPhotoZoom) obituaryPhotoZoomValue.textContent=obituaryPhotoZoom.value+'%';
-    if(obituaryPhotoX) obituaryPhotoX.value=String(Math.round(clampObituaryPhoto(Number(next.x||0),-100,100)));
-    if(obituaryPhotoY) obituaryPhotoY.value=String(Math.round(clampObituaryPhoto(Number(next.y||0),-100,100)));
+    if(obituaryPhotoX) obituaryPhotoX.value=String(clampObituaryPhoto(Number(next.x||0),-100,100));
+    if(obituaryPhotoY) obituaryPhotoY.value=String(clampObituaryPhoto(Number(next.y||0),-100,100));
     if(shouldSchedule!==false) scheduleObituaryPreview();
   }
 
@@ -872,10 +872,10 @@
   function applyObituarySecondPhotoControls(settings,shouldSchedule){
     const next=Object.assign({fit:'contain',zoom:100,x:0,y:0},settings||{}),ui=obituarySecondPhotoUi;
     if(ui.fit) ui.fit.value=next.fit;
-    if(ui.zoom) ui.zoom.value=String(Math.round(clampObituaryPhoto(Number(next.zoom||100),50,220)));
+    if(ui.zoom) ui.zoom.value=String(Math.round(clampObituaryPhoto(Number(next.zoom||100),10,400)));
     if(ui.zoomValue&&ui.zoom) ui.zoomValue.textContent=ui.zoom.value+'%';
-    if(ui.x) ui.x.value=String(Math.round(clampObituaryPhoto(Number(next.x||0),-100,100)));
-    if(ui.y) ui.y.value=String(Math.round(clampObituaryPhoto(Number(next.y||0),-100,100)));
+    if(ui.x) ui.x.value=String(clampObituaryPhoto(Number(next.x||0),-100,100));
+    if(ui.y) ui.y.value=String(clampObituaryPhoto(Number(next.y||0),-100,100));
     if(shouldSchedule!==false) scheduleObituaryPreview();
   }
 
@@ -941,7 +941,7 @@
       const minimum=Math.max(-overflow,-start*scale),maximum=Math.min(0,extent-end*scale);
       const desired=extent/2-(start+end)/2*scale;
       const origin=Math.max(minimum,Math.min(maximum,desired));
-      return Math.max(-100,Math.min(100,(origin+overflow/2)/(overflow/2)*100));
+      return Math.max(-100,Math.min(100,(origin+overflow/2)/(Math.max(extent,overflow)/2)*100));
     };
     return {fit:'cover',zoom:100,x:pan(width,iw*scale,left,right),y:pan(height,ih*scale,top,bottom),reason:'face'};
   }
@@ -1263,11 +1263,12 @@
   function drawObituaryPortrait(ctx,image,x,y,width,height,model,dark,shape){
     const imageWidth=image.naturalWidth||image.width; const imageHeight=image.naturalHeight||image.height;
     const base=model.photoFit==='cover'?Math.max(width/imageWidth,height/imageHeight):Math.min(width/imageWidth,height/imageHeight);
-    const scale=base*Math.max(.5,model.photoZoom/100);
+    const scale=base*Math.max(.1,Math.min(4,Number(model.photoZoom)/100||1));
     const drawWidth=imageWidth*scale; const drawHeight=imageHeight*scale;
-    const overflowX=Math.max(0,drawWidth-width); const overflowY=Math.max(0,drawHeight-height);
-    const offsetX=(Math.max(-100,Math.min(100,model.photoX))/100)*(overflowX/2);
-    const offsetY=(Math.max(-100,Math.min(100,model.photoY))/100)*(overflowY/2);
+    const travelX=Math.max(width,drawWidth-width)/2,travelY=Math.max(height,drawHeight-height)/2;
+    // Movement must also work when the image fits or is smaller than the frame.
+    const offsetX=(Math.max(-100,Math.min(100,model.photoX))/100)*travelX;
+    const offsetY=(Math.max(-100,Math.min(100,model.photoY))/100)*travelY;
     ctx.save();
     if(shape) obituaryPortraitPath(ctx,x,y,width,height,shape);
     else{ctx.beginPath();ctx.rect(x,y,width,height);}
