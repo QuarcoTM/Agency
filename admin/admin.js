@@ -14,7 +14,7 @@
   let siteSettingsRowId = null;
   let siteSettingsReady = true;
   let analyticsDays = 30;
-  let analyticsLoading = false;
+  let analyticsRequest = 0;
 
   const $ = (id)=>document.getElementById(id);
   const loginPanel = $('login-panel');
@@ -337,9 +337,14 @@
     if (session.access_token && session.expires_at > Date.now() + 60000) return session;
     try{
       const refreshed = await authToken('refresh_token', {refresh_token: session.refresh_token});
+      // A late response must not reopen a workspace after logout.
+      if (readSession()?.refresh_token !== session.refresh_token) return null;
       session = saveSession(refreshed);
       return session;
-    } catch (_) { clearSession(); return null; }
+    } catch (_) {
+      if (readSession()?.refresh_token === session.refresh_token) clearSession();
+      return null;
+    }
   }
 
   async function request(path, options, authenticated, retry){
@@ -532,13 +537,14 @@
   }
 
   async function loadAnalytics(){
-    if(analyticsLoading || !analyticsAdminView || analyticsAdminView.hidden) return;
-    analyticsLoading=true;
+    if(!analyticsAdminView || analyticsAdminView.hidden) return;
+    const requestId = ++analyticsRequest;
+    const days = analyticsDays;
     if(analyticsRefresh){ analyticsRefresh.disabled=true; analyticsRefresh.textContent='Обновяване…'; }
     if(analyticsSetup) analyticsSetup.hidden=true;
     message(analyticsMessage,'Зареждане на статистиката…');
     try{
-      const since=analyticsSince(analyticsDays).toISOString();
+      const since=analyticsSince(days).toISOString();
       const [kpis,daily,pages,sources,phones]=await Promise.all([
         analyticsRpc('admin_analytics_kpis',{p_since:since}),
         analyticsRpc('admin_analytics_daily',{p_since:since}),
@@ -546,25 +552,26 @@
         analyticsRpc('admin_analytics_sources',{p_since:since,p_limit:10}),
         analyticsRpc('admin_analytics_phone_pages',{p_since:since})
       ]);
+      if (requestId !== analyticsRequest) return;
       setAnalyticsKpis(Array.isArray(kpis)?kpis[0]:kpis);
-      renderAnalyticsChart(daily,analyticsDays);
+      renderAnalyticsChart(daily,days);
       renderAnalyticsList($('analytics-top-pages'),pages,(r)=>pageLabel(r.page_path),'views');
       renderAnalyticsList($('analytics-sources'),sources,(r)=>sourceLabel(r.source),'views');
       renderAnalyticsPhonePages($('analytics-phones'),phones);
       message(analyticsMessage,'Последно обновяване: '+new Date().toLocaleTimeString('bg-BG',{hour:'2-digit',minute:'2-digit'}),'success');
     } catch(error){
+      if (requestId !== analyticsRequest) return;
       setAnalyticsKpis({});
-      renderAnalyticsChart([],analyticsDays);
+      renderAnalyticsChart([],days);
       renderAnalyticsList($('analytics-top-pages'),[],()=>'', 'views');
       renderAnalyticsList($('analytics-sources'),[],()=>'', 'views');
       renderAnalyticsPhonePages($('analytics-phones'),[]);
       if(analyticsSchemaMissing(error)){
         if(analyticsSetup) analyticsSetup.hidden=false;
-        message(analyticsMessage,'Нужно е еднократното SQL активиране за v1.52.','error');
+        message(analyticsMessage,'Проверете настройките на статистиката в Supabase.','error');
       }else message(analyticsMessage,'Статистиката не се зареди: '+error.message,'error');
     } finally {
-      analyticsLoading=false;
-      if(analyticsRefresh){ analyticsRefresh.disabled=false; analyticsRefresh.textContent='Обнови'; }
+      if(requestId === analyticsRequest && analyticsRefresh){ analyticsRefresh.disabled=false; analyticsRefresh.textContent='Обнови'; }
     }
   }
 
@@ -2598,6 +2605,18 @@
     } catch(error){ message(dashboardMessage,'Грешка: '+error.message,'error'); }
   }
 
+  // The write is complete. A failed list refresh must never roll back a stored image.
+  async function refreshAfterSave(successText){
+    try {
+      await loadData();
+      message(dashboardMessage,successText,'success');
+      return true;
+    } catch(error) {
+      message(dashboardMessage,'Записът е успешен, но списъкът не се обнови. Презаредете страницата преди следващата промяна.','error');
+      return false;
+    }
+  }
+
   async function duplicateProduct(product){
     if (!schemaReady) return message(dashboardMessage,'Първо пуснете SQL настройката за v1.41.','error');
     let copiedImage='';
@@ -2615,10 +2634,10 @@
       const created=await request('/rest/v1/products', {
         method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)
       }, true);
-      await loadData();
+      copiedImage='';
+      if (!await refreshAfterSave('Копието е създадено като скрито. Въведете нов код и го редактирайте.')) return;
       const newId=Array.isArray(created)&&created[0]?created[0].id:null;
       const fresh=products.find((p)=>String(p.id)===String(newId)) || (Array.isArray(created)?created[0]:null);
-      message(dashboardMessage,'Копието е създадено като скрито. Въведете нов код и го редактирайте.','success');
       if (fresh) openEditor(fresh);
     } catch(error){
       if (copiedImage) await removeStoredImage(copiedImage);
@@ -2656,10 +2675,30 @@
     });
   }
 
-  $('logout-button').addEventListener('click', async ()=>{
+  function clearLocalWorkspace(){
+    setLoggedIn(false);
+    loginSubmit.disabled=true;
+    // Discard drafts before reloading, including generated previews and print state.
+    document.querySelectorAll('form').forEach(form => form.reset());
+    resetManualBookletPrint();
+    window.location.reload();
+  }
+
+  $('logout-button').addEventListener('click', ()=>{
     const session=readSession();
-    if (session&&session.access_token){ try{ await fetch(cfg.url+'/auth/v1/logout',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+session.access_token}}); } catch(_){} }
-    clearSession(); setLoggedIn(false); products=[]; productList.replaceChildren(); switchAdminView('products'); message(loginMessage,'Излязохте от админ панела.','success');
+    clearSession();
+    if (session?.access_token){
+      // Do not leave personal data on screen while the server is unreachable.
+      fetch(cfg.url+'/auth/v1/logout', {
+        method:'POST', keepalive:true,
+        headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+session.access_token}
+      }).catch(()=>{});
+    }
+    clearLocalWorkspace();
+  });
+
+  window.addEventListener('storage', event => {
+    if (event.key === sessionKey && !event.newValue && !dashboard.hidden) clearLocalWorkspace();
   });
 
   if (saveTopTickerButton){
@@ -2942,8 +2981,11 @@
       } else {
         await request('/rest/v1/products', {method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(payload)}, true);
       }
-      if (newImage&&oldImage&&newImage!==oldImage) await removeStoredImage(oldImage);
-      closeEditor(); await loadData(); message(dashboardMessage,editing?'Промените са записани.':'Продуктът е добавен.','success');
+      const replacedImage = newImage && oldImage && newImage !== oldImage;
+      newImage='';
+      closeEditor();
+      if (replacedImage) await removeStoredImage(oldImage);
+      await refreshAfterSave(editing?'Промените са записани.':'Продуктът е добавен.');
     } catch(error){
       if (newImage) await removeStoredImage(newImage);
       message(editorMessage,error.message||'Възникна грешка при записването.','error');
