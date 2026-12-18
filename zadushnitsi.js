@@ -165,6 +165,7 @@
   }
 
   function renderYear(year, target) {
+    target.setAttribute('aria-label', `Задушници през ${year} година`);
     target.innerHTML = `
       <div class="zad-year-head">
         <h2>Задушници през ${year} г.</h2>
@@ -194,7 +195,18 @@
       </div>`;
   }
 
-  function init() {
+  function todayInBulgaria() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Sofia', year: 'numeric', month: 'numeric', day: 'numeric'
+    }).formatToParts(new Date());
+    const date = Object.fromEntries(parts.map(({type, value}) => [type, value]));
+    return new Date(Date.UTC(+date.year, date.month - 1, +date.day));
+  }
+
+  const itemMap = new Map();
+  let renderedDay;
+
+  function renderCalendar() {
     const currentTarget = document.querySelector('[data-zad-current]');
     const nextTarget = document.querySelector('[data-zad-next]');
     const nextBox = document.querySelector('[data-zad-next-up]');
@@ -203,10 +215,11 @@
 
     if (!currentTarget || !nextTarget || !nextBox) return;
 
-    const nowLocal = new Date();
-    // Work with a date-only UTC value to avoid DST/timezone day shifts.
-    const today = new Date(Date.UTC(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate()));
-    const year = today.getUTCFullYear();
+    const today = todayInBulgaria();
+    if (renderedDay === today.getTime()) return;
+    const upcoming = nextZadushnitsa(today);
+    // Keep the final memorial visible through the end of that day in Bulgaria.
+    const year = upcoming.date.getUTCFullYear();
 
     if (pageHeading) {
       pageHeading.textContent = `Задушници през ${year} и ${year + 1} г.`;
@@ -216,7 +229,6 @@
     renderYear(year + 1, nextTarget);
     if (searchIntent) renderSearchIntent(year, searchIntent);
 
-    const upcoming = nextZadushnitsa(today);
     const remaining = daysUntil(upcoming.date, today);
     let remainingText = '';
     if (remaining === 0) remainingText = 'Днес е задушница';
@@ -233,10 +245,24 @@
         <div class="zad-countdown">${remainingText}</div>
       </div>`;
 
-    const itemMap = new Map();
+    nextBox.hidden = false;
+    itemMap.clear();
     [...zadushnitsiForYear(year), ...zadushnitsiForYear(year + 1)].forEach(item => {
       itemMap.set(`${item.key}|${ymd(item.date)}`, item);
     });
+
+    renderedDay = today.getTime();
+  }
+
+  function init() {
+    renderCalendar();
+    window.addEventListener('pageshow', renderCalendar);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) renderCalendar();
+    });
+    window.setInterval(() => {
+      if (!document.hidden) renderCalendar();
+    }, 60000);
 
     document.addEventListener('click', event => {
       const button = event.target.closest('.zad-calendar-button');
