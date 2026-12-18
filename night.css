@@ -111,3 +111,52 @@ body :is(.button,.map-consent-button,.contact-call-button,.contact-box-button,.c
 body :is(.button,.map-consent-button,.contact-call-button,.contact-box-button,.call-number) {border-radius:6px!important}
 body :is(.button,.map-consent-button,.contact-call-button,.contact-box-button,.call-number,.call-fab):is(:any-link,button):hover {background:#ffe5b5!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Compact night panorama and agency signature for the inner pages. */
+main section.page-hero:first-child,main.error-page {
+  background:linear-gradient(90deg,#0b0b0c 10%,#0b0b0cc9 48%,transparent 73%),
+    #0b0b0c url('/assets/night.webp') 78% 39% / cover no-repeat;
+  min-height:clamp(280px,26vw,450px);
+  display:flex;
+  align-items:center;
+  padding:clamp(36px,4vw,70px) 0;
+  border-bottom:1px solid var(--line);
+}
+main .page-hero .container {width:min(1240px,86%)}
+main .page-hero .container h1 {
+  max-width:64%;
+  margin:0;
+  font-size:clamp(39px,4.2vw,65px);
+  line-height:1.09;
+  letter-spacing:-.03em;
+  font-weight:400;
+  text-align:left;
+  text-wrap:balance;
+}
+main .page-hero .container p {margin:18px 0 0;max-width:min(60%,720px);color:#e2ddd5;text-align:left;font-size:17px}
+main .page-hero .eyebrow,.about-v2 .about-v2-kicker {color:#e5c28c;font-size:12px;letter-spacing:.14em}
+main .page-hero .eyebrow:before {background:#dcb375;height:1px}
+.page-hero :is(.goods-back-link,.service-back-link) {font-size:14px;font-weight:500;margin-bottom:16px}
+.about-v2 .about-v2-hero {background:linear-gradient(90deg,#0b0b0c 24%,#0b0b0cde 50%,#0b0b0c24),#0b0b0c url('/assets/night.webp') 80% 34%/cover}
+.about-v2 .about-v2-cover {border:1px solid #dcb37570;box-shadow:0 12px 40px #0006}
+@media(min-width:1000px){
+  .about-v2 .about-v2-hero {background-size:100% 100%,auto 504px;background-position:top right;padding-top:32px;background-repeat:no-repeat}
+  .about-v2 .about-v2-cover {margin-top:196px;height:clamp(280px,29vw,425px)}
+}
+@media(max-width:1150px){
+  main .page-hero .container {width:92%}
+}
+@media(max-width:760px){
+  main section.page-hero:first-child,main.error-page {
+    background:#0b0b0c url('/assets/night-mobile.webp') center bottom / 100% auto no-repeat;
+    padding:28px 0 37vw;
+    min-height:0;
+  }
+  main .page-hero .container {width:88%}
+  main .page-hero .container h1 {max-width:100%;font-size:clamp(30px,8.4vw,46px);overflow-wrap:anywhere}
+  main .page-hero .container p {max-width:100%;font-size:16px;line-height:1.5;margin:14px 0 0}
+  main .page-hero .eyebrow {font-size:10px;letter-spacing:.12em;margin-bottom:12px}
+  main .page-hero .eyebrow:before {width:24px}
+  .about-v2 .about-v2-hero {background:#0b0b0c}
+  .about-v2 .about-v2-copy {background:url('/assets/night-mobile.webp') bottom/100% auto no-repeat;padding-bottom:38vw}
+}
