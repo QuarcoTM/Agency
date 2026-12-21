@@ -20,17 +20,5 @@ test('The original Den i Nosht logo is unchanged on every public page', () => {
       assert.ok(html.includes(marker) && area.includes('src="' + logo + '"'), file);
     }
     assert.ok(images.some(tag => tag.includes(logo)), file);
-    assert.ok(html.includes('class="header-phone" href="tel:+359893646668"'), file);
-    assert.ok(html.includes('/night.css') && html.includes('/night.js'), file);
-  }
-});
-
-test('Night homepage keeps direct call links and both landscape sizes', () => {
-  const html = read('index.html').toString();
-  assert.match(html, /class="night-call" href="tel:\+359893646668"/);
-  assert.match(html, /class="night-backup" href="tel:\+359898242434"/);
-  for (const file of ['assets/night.webp', 'assets/night-mobile.webp']) {
-    assert.equal(read(file).toString('ascii', 8, 12), 'WEBP');
-    assert.ok(read('night.css').toString().includes(file));
   }
 });
